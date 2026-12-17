@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+data/
+models/*
+!models/.gitkeep
+!models/metrics.json
+.streamlit/secrets.toml
+.ipynb_checkpoints/
+.local/
+*.log
+*.zip
+dist/
