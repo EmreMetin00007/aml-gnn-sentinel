@@ -5,11 +5,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import networkx as nx
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+
+from .llm_analyst import describe_pattern
 
 RED = "#ff647c"
 BLUE = "#57aaff"
@@ -93,6 +96,42 @@ def visible_network(
     if not keep or keep[0] != focus:
         raise ValueError("Invalid focal node")
     return graph.subgraph(keep).copy()
+
+
+def network_payload(
+    ledger: Ledger,
+    view: nx.DiGraph,
+    focus: int,
+    threshold: float,
+    depth: int,
+    total: int,
+    alerts: int,
+    highlighted: frozenset[tuple[int, int]],
+) -> dict[str, Any]:
+    """Send only the bounded view, with exact degrees from the complete ledger."""
+    nodes = []
+    for tx, attrs in view.nodes(data=True):
+        incoming, outgoing = ledger.graph.in_degree(tx), ledger.graph.out_degree(tx)
+        nodes.append(
+            {
+                "id": tx,
+                "score": attrs["score"],
+                "hop": attrs["hop"],
+                "inbound": incoming,
+                "outbound": outgoing,
+                "pattern": describe_pattern(incoming, outgoing),
+            }
+        )
+    return {
+        "focus": focus,
+        "threshold": threshold,
+        "period": view.nodes[focus]["time"],
+        "depth": depth,
+        "total": total,
+        "alerts": alerts,
+        "nodes": nodes,
+        "edges": [{"source": a, "target": b, "marked": (a, b) in highlighted} for a, b in view.edges],
+    }
 
 
 def _layout(g: nx.DiGraph, focus: int) -> dict[int, np.ndarray]:

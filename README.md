@@ -1,14 +1,22 @@
 # Sentinel · Bitcoin işlem ağı incelemesi
 
-![Elliptic verisiyle GraphSAGE işlem haritası ve yerel STR / SAR taslağı](docs/sentinel.png)
+![Elliptic verisiyle GraphSAGE işlem haritası ve yerel STR / SAR taslağı](docs/network-review.png)
 
-Sentinel, bir Bitcoin işleminin risk skorunu, iki adımlık komşuluğunu ve işlem yönlerini birlikte gösterir. İncelemeyi yapan kişi risk eşiğini ve dönemi değiştirir, bağlantıları araştırır ve gerekirse Türkçe bir **STR / SAR ön inceleme taslağı** indirir. [Mobil görünüm](docs/mobile.png) · [Colab defteri](notebooks/train_gnn_colab.ipynb) · [Ölçümler](models/metrics.json)
+Sentinel, bir Bitcoin işleminin risk skorunu, iki adımlık komşuluğunu ve işlem yönlerini birlikte gösterir. İncelemeyi yapan kişi risk eşiğini ve dönemi değiştirir, bağlantıları araştırır ve gerekirse Türkçe bir **STR / SAR ön inceleme taslağı** indirir. [Akış görünümü](docs/network-flow.png) · [Mobil görünüm](docs/network-mobile.png) · [Colab defteri](notebooks/train_gnn_colab.ipynb) · [Ölçümler](models/metrics.json)
+
+## Haritada işlem inceleme
+
+- **Ağ** görünümü ortak komşuları gruplar. **Akış** görünümü işlemleri ok yönünde soldan sağa, dar ve dikey haritalarda yukarıdan aşağıya sıralar. Oklar her iki görünümde de aynı veri setindeki yönlü bağlantılardır.
+- Bir düğümün üzerinde durun veya düğüme dokunun. Merkeze giden yol ve doğrudan bağlantılar vurgulanır. İşlem profilinde tüm gelen ve giden bağlantıların sayıları gösterilir. Komşu listesi yalnızca haritadaki işlemleri içerir.
+- **Merkeze al**, eşik üstü bir komşuyu yeni inceleme ve rapor hedefi yapar. **Merkeze dön** geçici seçimi kaldırır. Rapor başlığındaki TX kimliğini kontrol edebilirsiniz.
+- Haritayı sürükleyebilir, tam ekran açabilir, **+** ve **−** ile büyütüp küçültebilir veya hedef simgesiyle başlangıç görünümüne dönebilirsiniz. Klavyede yön tuşları haritayı kaydırır, `0` görünümü sıfırlar. `Tab` ile düğüm seçip `Enter` ile profili açabilirsiniz.
+- Üstteki çubuklar 35–49. dönemlerdeki test işlemlerini ve eşik üstü işlem sayılarını gösterir. ROC ve PR eğrileri etiketli test işlemlerinin tamamından hesaplanır. Dönem ve risk filtresi bu iki performans ölçümünü değiştirmez.
 
 ## Bir işlemin skorunu açıklama
 
-Panelde **İşlem kimliği** alanında `69393254` aratın. **İşlem profili → Skoru açıkla** seçeneğini açın. Altın renkli oklar [GNNExplainer](https://pytorch-geometric.readthedocs.io/en/latest/generated/torch_geometric.explain.algorithm.GNNExplainer.html) tarafından öne çıkarılan yönlü bağlantıları gösterir. Bir adımlı haritada görünmeyen bağlantılar için iki adımı seçin. **Açıklamayı indir** düğmesi işlem, model ve veri kimliklerini, hesaplanan ağırlıkları ve tek tek ölçülen skor değişimlerini JSON olarak verir.
+Panelde **İşlem kimliği** alanında `69393254` aratın. Filtrelerin yanındaki **Skoru açıkla** seçeneğini açın. Altın renkli oklar [GNNExplainer](https://pytorch-geometric.readthedocs.io/en/latest/generated/torch_geometric.explain.algorithm.GNNExplainer.html) tarafından öne çıkarılan yönlü bağlantıları gösterir. Bir adımlı haritada görünmeyen bağlantılar için iki adımı seçin. **Açıklamayı indir** düğmesi işlem, model ve veri kimliklerini, hesaplanan ağırlıkları ve tek tek ölçülen skor değişimlerini JSON olarak verir.
 
-![GNNExplainer bağlantı ve özellik ağırlıkları ile değişim testi](docs/gnnexplainer.png)
+![GNNExplainer bağlantı ve özellik ağırlıkları ile değişim testi](docs/network-explanation.png)
 
 Bu örnekte kayıtlı GraphSAGE skoru **0,8761**. F91 sütunu incelenen 11 işlemin tamamında eğitim ortalamasına çekildiğinde skor **0,7851** oldu. F03 aynı şekilde tek başına değiştirildiğinde skor **0,7425** oldu. F91 daha yüksek maske ağırlığı almasına rağmen F03 değişimi skoru daha çok düşürdü. İki ölçü farklı soruları yanıtlar.
 
@@ -70,7 +78,7 @@ Tarayıcıda [yerel paneli açın](http://127.0.0.1:8501). Kod CPU üzerinde de 
 - **Etiketler** — Kaynaktaki 1 → pozitif, 2 → negatif, unknown → −1. Bilinmeyen 157.205 işlem komşulukta kalır, eğitim kaybına ve başarı ölçümlerine girmez.
 - **Zaman ayrımı** — Kimlikler anahtarla eşleştirilir. Dönemler arası kenarlar reddedilir. Zaman sütunu ve sonraki işlemlerden bilgi taşıyabilecek 72 toplu özellik girdiye alınmaz. Kullanılan 93 yerel özellik yalnızca eğitim dönemlerinden elde edilen ortalama ve standart sapmayla dönüştürülür. Kaynak özellikler anonim olduğu için yayıncının önceki dönüşümlerini bütünüyle denetlemek mümkün değildir.
 - **Model** — İki SAGEConv katmanı, 64 gizli kanal, LayerNorm, ReLU ve %30 dropout. Yönlü mesajlar öncüllerden alıcılara gider. BCEWithLogitsLoss pozitif ağırlığı yalnızca etiketli eğitim örneklerinden hesaplanır. Tohum 42. GPU toplama işlemleri ve paket sürümleri küçük farklar yaratabilir.
-- **Harita** — Bağlantılar iki yönde taranır ve özgün yönleri korunur. Kırmızı baklavalar eşik üstü, mavi daireler diğer işlemlerdir. Kalın gri çizgiler merkezle doğrudan bağlantıları gösterir. Haritada en fazla 54 işlem gösterilir. Açıklama açıksa altın renkli bağlantıların uçlarına öncelik verilir. Kalan yerler yakınlığa ve skora göre doldurulur. Varsayılan seçim 5–15 doğrudan bağlantısı olan en yüksek skorlu işlemdir. Tam iki adımlık ağ, profil ve kayıt tablosunda korunur.
+- **Harita** — Bağlantılar iki yönde taranır ve özgün yönleri korunur. Beyaz baklava işaretli kırmızı düğümler eşik üstü, mavi düğümler diğer işlemlerdir. Çift halkalı düğüm merkezi gösterir. Haritada en fazla 54 işlem gösterilir. Açıklama açıksa altın renkli bağlantıların uçlarına öncelik verilir. Kalan yerler yakınlığa ve skora göre doldurulur. Varsayılan seçim 5–15 doğrudan bağlantısı olan en yüksek skorlu işlemdir. Tam iki adımlık ağ, profil ve kayıt tablosunda korunur.
 - **Yorum** — Fan-in ve fan-out en az dört gelen veya giden bağlantıdan türetilen betimleyici kurallardır. İşlem tutarı ve sahip bilgisi olmadan bunlar parçalama ya da aklama kanıtı oluşturmaz. Sınıf ağırlıklı çıktı kalibre edilmiş suç olasılığı olarak kullanılmamalıdır.
 
 ## Raporlama ve gizlilik
@@ -85,7 +93,8 @@ Gemini kullanmak için `.env.example` dosyasını `.env` adıyla kopyalayın ve 
 |---|---|
 | `src/data_generator.py` | Kaynak arşivi indirme, kimlik denetimi ve zaman maskeleri |
 | `src/gnn_model.py` | GraphSAGE ve XGBoost eğitimi, eşik seçimi ve değerlendirme |
-| `src/graph_viz.py` | İki adımlık yönlü alt ağ ve etkileşimli Plotly görünümü |
+| `src/graph_viz.py` | İki adımlık yönlü alt ağ, harita verisi ve Python için Plotly görünümü |
+| `src/network.js`, `src/network.css` | Streamlit içinde yerel SVG harita, akış görünümü ve etkileşimli profil |
 | `src/explain.py` | Skor doğrulaması, GNNExplainer maskeleri ve tek tek değişim testleri |
 | `src/explanation_panel.py` | Açıklama görünümü, önbellek ve JSON indirme |
 | `src/llm_analyst.py` | JSON özeti, Gemini ve yerel taslak |

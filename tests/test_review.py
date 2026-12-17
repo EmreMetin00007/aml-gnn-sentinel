@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from src.graph_viz import Ledger, network_figure, visible_network
+from src.graph_viz import Ledger, network_figure, network_payload, visible_network
 from src.llm_analyst import Draft, generate_report, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +38,28 @@ def test_two_hops_and_direction(ledger: Ledger) -> None:
     assert len(clipped) == 4 and nx.is_weakly_connected(clipped)
     fig = network_figure(clipped, 11, 0.80)
     assert len(fig.layout.annotations) == clipped.number_of_edges()
+
+
+def test_map_preserves_real_degrees_when_cropped(ledger: Ledger) -> None:
+    graph = ledger.neighborhood(12)
+    summary = summarize(graph, 12, 0.80)
+    view = visible_network(graph, 12, 1, limit=3)
+    payload = network_payload(
+        ledger, view, 12, 0.80, 1, summary["nodes"], summary["alerts"], frozenset({(15, 12)})
+    )
+    center = next(n for n in payload["nodes"] if n["id"] == 12)
+    assert center["inbound"] == 2 and center["outbound"] == 4
+    assert len(payload["nodes"]) == 3 and payload["total"] == 8
+    assert payload["alerts"] == 2 and payload["period"] == 36
+    assert {"source": 15, "target": 12, "marked": True} in payload["edges"]
+    assert {(e["source"], e["target"]) for e in payload["edges"]} == set(view.edges)
+    assert "label" not in json.dumps(payload, allow_nan=False)
+
+
+def test_map_single_transaction(ledger: Ledger) -> None:
+    view = visible_network(ledger.neighborhood(12), 12, 2, limit=1)
+    payload = network_payload(ledger, view, 12, 0.80, 2, 8, 2, frozenset())
+    assert payload["edges"] == [] and payload["nodes"][0]["hop"] == 0
 
 
 def test_summary_and_mock(ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
